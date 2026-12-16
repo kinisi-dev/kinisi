@@ -47,6 +47,7 @@ hidden: True
 
 installation
 methodology
+guide
 notebooks
 faq
 papers

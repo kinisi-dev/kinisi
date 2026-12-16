@@ -1,6 +1,8 @@
 # Notebooks
 
-Here are some simple Jupyter Notebooks, showing how `kinisi` can be used to investigate mean-squared displacement and diffusion from a VASP Xdatcar file, centre of mass diffusion from an [`MDAnalysis` universe](https://userguide.mdanalysis.org/stable/universe.html), the Arrhenius behavior from an [`MDAnalysis` universe](https://userguide.mdanalysis.org/stable/universe.html), finite-size corrections using Yeh-Hummer analysis, and comparing with [`pymatgen`](https://pymatgen.org/addons#add-ons-for-analysis) and [MDAnalysis](https://docs.mdanalysis.org/stable/documentation_pages/analysis/msd.html). 
+These Jupyter notebooks show how to use `kinisi`. They cover the mean-squared displacement, diffusion coefficient and jump diffusion coefficient from a VASP Xdatcar file; centre-of-mass diffusion of molecules from a DL_POLY trajectory read with [ASE](https://wiki.fysik.dtu.dk/ase/); Arrhenius behaviour from [`MDAnalysis` universes](https://userguide.mdanalysis.org/stable/universe.html); finite-size corrections with Yeh–Hummer analysis; comparisons with [`pymatgen`](https://pymatgen.org/addons#add-ons-for-analysis) and [MDAnalysis](https://docs.mdanalysis.org/stable/documentation_pages/analysis/msd.html); and how to handle a poorly conditioned covariance matrix.
+
+The steps common to all of them, such as choosing `start_dt` and reading the results, are explained in [Working with results](./guide.md).
 
 ```{toctree}
 ---
@@ -15,4 +17,5 @@ arrhenius_t
 yeh_hummer
 pymatgen
 mdanalysis
+condition_number
 ```
