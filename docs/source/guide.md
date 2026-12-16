@@ -44,6 +44,18 @@ The notation used throughout this documentation is:
 - $\sigma$: the conductivity, from `ConductivityAnalyzer` (`diff.sigma`).
 - $c$: the intercept of the straight line (`diff.intercept`). It absorbs the short-time, non-diffusive motion, and has the units of the mean-squared displacement.
 
+## Choosing `system_particles`
+
+The jump diffusion coefficient and the conductivity come from the displacement of all of the particles together, so one simulation gives only one sample at each time origin. 
+The `system_particles` argument of `JumpDiffusionAnalyzer` and `ConductivityAnalyzer` splits the particles, in index order, into that many groups, and treats each group as a separate sample.
+
+This improves the statistics, but it ignores correlations between particles in different groups, so the result can depend on the value chosen. 
+We recommend that you:
+
+- check that your result is stable when you change `system_particles`, for example by comparing a few values;
+- choose a value that divides the number of particles evenly (otherwise `kinisi` discards the remainder and warns);
+- report the value used alongside your result.
+
 ## Plotting credible intervals
 
 `diff.distributions` is an array with one row per time interval and one column per posterior sample. Each column is the straight line, $2dD^*\Delta t + c$, for one sample of $D^*$ and $c$. Taking percentiles across the columns gives credible intervals for the fitted line:
