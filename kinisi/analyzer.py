@@ -12,7 +12,7 @@ are intended for internal use.
 # author: Andrew R. McCluskey (arm61), Harry Richardson (Harry-Rich) and Oskar G. Soulas (osoulas).
 
 import importlib
-from typing import Union
+from typing import TYPE_CHECKING, Union
 
 import numpy as np
 import scipp as sc
@@ -22,6 +22,13 @@ from kinisi.diffusion import Diffusion
 from kinisi.mdanalysis import MDAnalysisParser
 from kinisi.parser import Parser
 from kinisi.pymatgen import PymatgenParser
+
+if TYPE_CHECKING:
+    import ase
+    import ase.io.trajectory
+    import MDAnalysis.core.universe
+    import pymatgen.core.periodic_table
+    import pymatgen.io.vasp.outputs
 
 
 class Analyzer:
