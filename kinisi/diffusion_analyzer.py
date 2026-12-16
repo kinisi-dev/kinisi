@@ -7,7 +7,7 @@ displacement and the self-diffusion coefficient.
 # Distributed under the terms of the MIT License.
 # author: Andrew R. McCluskey (arm61)
 
-from typing import Union
+from typing import TYPE_CHECKING, Union
 
 import numpy as np
 import scipp as sc
@@ -17,6 +17,13 @@ from kinisi.analyzer import Analyzer
 from kinisi.diffusion import Diffusion
 from kinisi.displacement import calculate_msd
 from kinisi.parser import Parser
+
+if TYPE_CHECKING:
+    import ase
+    import ase.io.trajectory
+    import MDAnalysis.core.universe
+    import pymatgen.core.periodic_table
+    import pymatgen.io.vasp.outputs
 
 
 class DiffusionAnalyzer(Analyzer):

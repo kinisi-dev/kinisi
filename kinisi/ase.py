@@ -7,6 +7,8 @@ It is used to extract the necessary data for diffusion analysis from ASE.
 # Distributed under the terms of the MIT License.
 # author: Josh Dunn (jd15489).
 
+from typing import TYPE_CHECKING
+
 import numpy as np
 import scipp as sc
 from scipp.typing import VariableLikeType
@@ -16,6 +18,9 @@ from kinisi import __version__
 from kinisi.parser import Parser
 
 from .due import Doi, due
+
+if TYPE_CHECKING:
+    import ase.atoms
 
 
 class ASEParser(Parser):

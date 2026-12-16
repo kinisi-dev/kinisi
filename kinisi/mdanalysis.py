@@ -7,12 +7,18 @@ It is used to extract the necessary data for diffusion analysis from an MDAnalys
 # Distributed under the terms of the MIT License.
 # author: Andrew R. McCluskey (arm61), Harry Richardson (Harry-Rich) and Josh Dunn (jd15489).
 
+from typing import TYPE_CHECKING
+
 import numpy as np
 import scipp as sc
 from scipp.typing import VariableLikeType
 from tqdm import tqdm
 
 from kinisi.parser import Parser
+
+if TYPE_CHECKING:
+    import MDAnalysis.core.groups
+    import MDAnalysis.core.universe
 
 
 class MDAnalysisParser(Parser):
@@ -122,7 +128,7 @@ class MDAnalysisParser(Parser):
 
     def get_indices(
         self,
-        structure: 'MDAnalysis.universe.Universe.atoms',
+        structure: 'MDAnalysis.core.groups.AtomGroup',
         specie: str | list | VariableLikeType,
     ) -> tuple[VariableLikeType, VariableLikeType]:
         """
@@ -158,7 +164,7 @@ class MDAnalysisParser(Parser):
 
     def get_drift_indices(
         self,
-        structure: 'MDAnalysis.universe.Universe.atoms',
+        structure: 'MDAnalysis.core.groups.AtomGroup',
         specie_indices: VariableLikeType,
     ) -> VariableLikeType:
         """
