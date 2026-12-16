@@ -27,6 +27,29 @@ the estimated Einstein diffusion relationship (blue regions representing decreas
 `kinisi` can handle simulation trajectories from many common molecular dynamics packages; if your trajectory can be read by [MDAnalysis](https://userguide.mdanalysis.org/stable/reading_and_writing.html), [ASE](https://wiki.fysik.dtu.dk/ase/ase/io/io.html), or [pymatgen](https://pymatgen.org), then you can use `kinisi`.
 The Markov chain Monte Carlo algorithm uses [the `emcee` package](https://emcee.readthedocs.io/en/stable/).
 Examples of some of the analyses `kinisi` can perform are shown in the [notebooks](./notebooks).
+## Quick start
+
+Install `kinisi` with `pip install kinisi` (see [Installation](./installation.md) for other options). 
+Then, to estimate the lithium self-diffusion coefficient, with its uncertainty, from a VASP XDATCAR file (reading the file needs [`pymatgen`](https://pymatgen.org)):
+
+```python
+import scipp as sc
+from pymatgen.io.vasp import Xdatcar
+from kinisi.analyze import DiffusionAnalyzer
+
+xd = Xdatcar('XDATCAR')
+diff = DiffusionAnalyzer.from_xdatcar(
+    xd, specie='Li', time_step=2.0 * sc.Unit('fs'), step_skip=50 * sc.Unit('dimensionless')
+)
+
+# Fit from the time at which the mean-squared displacement becomes linear (diffusive).
+diff.diffusion(start_dt=3000 * sc.Unit('fs'))
+
+print(sc.mean(diff.D), sc.std(diff.D, ddof=1))  # diff.D holds samples of D in cm^2/s
+```
+
+See [Working with results](./guide.md) for how to choose `start_dt` and read the results, and the [notebooks](./notebooks.md) for worked examples.
+
 <center>
 <a href="https://scipy.org"><img src="https://raw.githubusercontent.com/scipy/scipy.org/refs/heads/main/static/images/logo.svg" width="10%"></a>&nbsp;&nbsp;&nbsp;&nbsp;
 <a href="https://numpy.org"><img src="https://raw.githubusercontent.com/numpy/numpy/87e208c900ef0ac46bb3ea861c811f94f478698f/branding/logo/primary/numpylogo.png" width="25%"></a>&nbsp;&nbsp;&nbsp;&nbsp;
