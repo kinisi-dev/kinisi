@@ -27,7 +27,7 @@ or from [conda-forge](https://anaconda.org/conda-forge/kinisi):
 conda install -c conda-forge kinisi
 ```
 
-To install the latest development version, clone [this repository](https://github.com/kinisi-dev/kinisi) and run `pip install .` from its root. See the [installation guide](https://kinisi.rtfd.io/en/latest/installation.html) for development and documentation builds.
+To install the latest development version, clone [this repository](https://github.com/kinisi-dev/kinisi) and run `pip install .` from its root. See the [installation guide](https://kinisi-dev.github.io/kinisi/installation.html) for development and documentation builds.
 
 ## Quick start
 
@@ -49,11 +49,11 @@ diff.diffusion(start_dt=3000 * sc.Unit('fs'))
 print(sc.mean(diff.D), sc.std(diff.D, ddof=1))  # diff.D holds samples of D in cm^2/s
 ```
 
-The [documentation](https://kinisi.rtfd.io) has worked examples for each trajectory format, jump diffusion, conductivity, Arrhenius fitting, and finite-size corrections, as well as a description of the [methodology](https://kinisi.rtfd.io/en/latest/methodology.html).
+The [documentation](https://kinisi-dev.github.io/kinisi) has worked examples for each trajectory format, jump diffusion, conductivity, Arrhenius fitting, and finite-size corrections, as well as a description of the [methodology](https://kinisi-dev.github.io/kinisi/methodology.html).
 
 ## Citing
 
-If you use `kinisi` in your research, please cite the [methodology paper](https://doi.org/10.1021/acs.jctc.4c01249) and the [JOSS software paper](https://doi.org/10.21105/joss.05984), and give the version of `kinisi` you used. See the [FAQ](https://kinisi.rtfd.io/en/latest/faq.html) for the other papers to cite for specific features.
+If you use `kinisi` in your research, please cite the [methodology paper](https://doi.org/10.1021/acs.jctc.4c01249) and the [JOSS software paper](https://doi.org/10.21105/joss.05984), and give the version of `kinisi` you used. See the [FAQ](https://kinisi-dev.github.io/kinisi/faq.html) for the other papers to cite for specific features.
 
 ## Contributing
 
