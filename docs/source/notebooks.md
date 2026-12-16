@@ -12,6 +12,7 @@ vasp_d
 vasp_dj
 ase_COG
 arrhenius_t
+conductivity
 yeh_hummer
 pymatgen
 mdanalysis
