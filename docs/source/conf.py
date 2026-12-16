@@ -43,6 +43,9 @@ extensions = [
     'nbsphinx'
 ]
 
+# Render $...$ and $$...$$ as maths in Markdown pages
+myst_enable_extensions = ['dollarmath']
+
 nbsphinx_timeout = 900
 
 # Use this kernel instead of the one stored in the notebook metadata:
