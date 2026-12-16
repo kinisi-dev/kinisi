@@ -74,7 +74,7 @@ docs = [
 
 [project.urls]
 homepage = 'https://github.com/kinisi-dev/kinisi'
-documentation = 'https://kinisi.rtfd.io'
+documentation = 'https://kinisi-dev.github.io/kinisi'
 
 [tool.hatch.build]
 include = ['kinisi']
