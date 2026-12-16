@@ -43,10 +43,13 @@ jobs:
           pip install -e ".[docs]"
 
       - name: Build documentation
+        # Executing every notebook is slow, so pull requests only check that the
+        # pages build; pushes to main execute the notebooks for deployment.
+        env:
+          SPHINXOPTS: ${{ github.event_name == 'pull_request' && '-D nbsphinx_execute=never' || '' }}
         run: |
           cd docs
-          make html
-          ls 
+          make html SPHINXOPTS="$SPHINXOPTS"
 
       - name: Configure Pages
         uses: actions/configure-pages@v5
