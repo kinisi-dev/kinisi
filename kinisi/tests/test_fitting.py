@@ -168,14 +168,108 @@ class TestFittingBase(unittest.TestCase):
 
     def test_mcmc_x0(self):
         """
-        Test the MCMC sampling function with an x0 value.
+        Test the MCMC sampling function with a valid x0 value inside the prior.
         """
-        td = fitting.FittingBase(data, straight_line, ('m', 'c'), (sc.Unit('m/s'), sc.Unit('m')))
-        td.mcmc(x0=(1 * sc.Unit('m/s'), 0.5 * sc.Unit('m')), n_samples=10, n_burn=5, n_walkers=32)
+        priors = [uniform(0, 2), uniform(-1, 2)]
+        td = fitting.FittingBase(data, straight_line, ('m', 'c'), (sc.Unit('m/s'), sc.Unit('m')), priors=priors)
+        td.mcmc(x0=(1 * sc.Unit('m/s'), 0.5 * sc.Unit('m')), n_samples=10, n_burn=5, n_walkers=32, progress=False)
         assert isinstance(td.data_group['m'], Samples)
         assert isinstance(td.data_group['c'], Samples)
         assert td.data_group['m'].shape == (32,)
         assert td.data_group['c'].shape == (32,)
+
+    def test_mcmc_x0_outside_prior(self):
+        """
+        Test that mcmc raises ValueError naming the offending parameter when x0 is outside the prior.
+        """
+        td = fitting.FittingBase(data, straight_line, ('m', 'c'), (sc.Unit('m/s'), sc.Unit('m')))
+        orig_m = td.data_group['m']
+        orig_c = td.data_group['c']
+        with pytest.raises(ValueError, match=r"'c'.*prior support"):
+            td.mcmc(x0=(1 * sc.Unit('m/s'), 0.5 * sc.Unit('m')), n_samples=10, n_burn=5, n_walkers=32, progress=False)
+        # Ensure data_group was not mutated on failure
+        assert td.data_group['m'] == orig_m
+        assert td.data_group['c'] == orig_c
+
+    def test_mcmc_mle_outside_prior_raises(self):
+        """
+        Test that mcmc raises ValueError when max_likelihood() lands outside the priors.
+        """
+        priors = [uniform(5, 5), uniform(-1, 2)]  # m MLE is ~1.0, outside [5, 10]
+        td = fitting.FittingBase(data, straight_line, ('m', 'c'), (sc.Unit('m/s'), sc.Unit('m')), priors=priors)
+        td.max_likelihood()
+        orig_m = td.data_group['m']
+        with pytest.raises(ValueError, match=r"'m'.*\[5, 10\]"):
+            td.mcmc(n_samples=10, n_burn=5, n_walkers=16, progress=False)
+        assert td.data_group['m'] == orig_m
+
+    def test_mcmc_boundary_hugging_and_zero_start(self):
+        """
+        Test that walkers starting on/near a prior edge or at 0.0 remain valid and move.
+        """
+        priors = [uniform(0.5, 0.5), uniform(-1.0, 2.0)]  # m in [0.5, 1.0], c in [-1.0, 1.0]
+        td = fitting.FittingBase(data, straight_line, ('m', 'c'), (sc.Unit('m/s'), sc.Unit('m')), priors=priors)
+        np.random.seed(42)
+        td.mcmc(
+            x0=(1.0 * sc.Unit('m/s'), 0.0 * sc.Unit('m')),
+            n_samples=50,
+            n_burn=20,
+            n_walkers=16,
+            n_thin=2,
+            progress=False,
+        )
+        m_vals = td.data_group['m'].values
+        c_vals = td.data_group['c'].values
+        assert np.all((m_vals >= 0.5) & (m_vals <= 1.0))
+        assert np.all((c_vals >= -1.0) & (c_vals <= 1.0))
+        assert len(np.unique(m_vals)) > 16
+        assert len(np.unique(c_vals)) > 16
+
+    def test_mcmc_duck_typed_prior(self):
+        """
+        Test that custom priors implementing only logpdf and ppf work in mcmc and validation.
+        """
+
+        class DuckUniform:
+            def __init__(self, low, high):
+                self._low = low
+                self._high = high
+
+            def logpdf(self, x):
+                return -np.log(self._high - self._low) if self._low <= x <= self._high else -np.inf
+
+            def ppf(self, q):
+                return self._low + q * (self._high - self._low)
+
+            def mean(self):
+                return 0.5 * (self._low + self._high)
+
+        priors = [DuckUniform(0.5, 1.5), DuckUniform(-1.0, 1.0)]
+        td = fitting.FittingBase(data, straight_line, ('m', 'c'), (sc.Unit('m/s'), sc.Unit('m')), priors=priors)
+        with pytest.raises(ValueError, match=r"'m'.*\[0\.5, 1\.5\]"):
+            td.mcmc(x0=(2.0 * sc.Unit('m/s'), 0.0 * sc.Unit('m')), n_samples=10, n_burn=5, n_walkers=8, progress=False)
+        td.mcmc(
+            x0=(1.0 * sc.Unit('m/s'), 0.0 * sc.Unit('m')),
+            n_samples=20,
+            n_burn=10,
+            n_walkers=8,
+            n_thin=2,
+            progress=False,
+        )
+        assert len(np.unique(td.data_group['m'].values)) > 8
+
+    def test_log_posterior_short_circuits_outside_prior(self):
+        """
+        Test that log_posterior returns -inf without calling log_likelihood when log_prior is -inf.
+        """
+
+        def exploding_model(x, m, c):
+            return np.full_like(x, np.nan)
+
+        priors = [uniform(0, 1), uniform(0, 1)]
+        td = fitting.FittingBase(data, straight_line, ('m', 'c'), (sc.Unit('m/s'), sc.Unit('m')), priors=priors)
+        td.function = exploding_model
+        assert td.log_posterior((5.0, 0.5)) == -np.inf
 
     def test_mcmc_x0_wrong_unit(self):
         """

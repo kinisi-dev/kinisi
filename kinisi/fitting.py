@@ -146,6 +146,17 @@ class FittingBase:
         """
         return np.sum([self.priors[i].logpdf(parameters[i]) for i in range(len(parameters))])
 
+    @staticmethod
+    def _prior_support(prior) -> tuple[float, float]:
+        """Return the ``(lower, upper)`` support of a prior distribution."""
+        if hasattr(prior, 'support'):
+            low, high = prior.support()
+            return float(low), float(high)
+        try:
+            return float(prior.ppf(0.0)), float(prior.ppf(1.0))
+        except Exception:
+            return (-np.inf, np.inf)
+
     def log_posterior(self, parameters: tuple[float]) -> float:
         """
         Calculate the log posterior probability of the model parameters.
@@ -153,7 +164,10 @@ class FittingBase:
         :param parameters: The parameters of the model.
         :return: The log posterior probability of the model parameters.
         """
-        return self.log_likelihood(parameters) + self.log_prior(parameters)
+        lp = self.log_prior(parameters)
+        if not np.isfinite(lp):
+            return -np.inf
+        return self.log_likelihood(parameters) + lp
 
     def nlp(self, parameters: tuple[float]) -> float:
         """
@@ -196,6 +210,81 @@ class FittingBase:
         for i, name in enumerate(self.parameter_names):
             self.data_group[name] = result[i] * self.parameter_units[i]
 
+    def _validate_mcmc_start(self, values: np.ndarray) -> None:
+        """Validate that the initial MCMC position has a finite log prior and log posterior."""
+        out_of_prior = []
+        for name, unit, prior, val in zip(self.parameter_names, self.parameter_units, self.priors, values, strict=True):
+            if not np.isfinite(prior.logpdf(val)):
+                low, high = self._prior_support(prior)
+                out_of_prior.append(f"'{name}' = {val:g} {unit} (prior support: [{low:g}, {high:g}] {unit})")
+        if out_of_prior:
+            details = '; '.join(out_of_prior)
+            raise ValueError(
+                f'Initial MCMC starting position has a non-finite log prior for {details}. '
+                'Adjust the priors or provide a valid x0 within the prior support.'
+            )
+        if not np.isfinite(self.log_posterior(values)):
+            raise ValueError(
+                'Initial MCMC starting position has a non-finite log posterior. '
+                'Check the data, priors, or provide a valid x0.'
+            )
+
+    def _initialize_walkers(self, values: np.ndarray, n_walkers: int) -> np.ndarray:
+        """Draw initial MCMC walker positions around ``values`` with finite log posterior."""
+        ndim = len(self.parameter_names)
+        scales = np.abs(values) * 1e-2
+        for i, prior in enumerate(self.priors):
+            low, high = self._prior_support(prior)
+            has_finite_width = np.isfinite(low) and np.isfinite(high) and high > low
+            if scales[i] == 0.0:
+                if has_finite_width:
+                    scales[i] = min(1e-2 * (high - low), 1e-2)
+                elif hasattr(prior, 'std'):
+                    std = float(prior.std())
+                    scales[i] = 1e-2 * std if np.isfinite(std) and std > 0 else 1e-2
+                else:
+                    scales[i] = 1e-2
+            elif has_finite_width:
+                scales[i] = min(scales[i], 0.1 * (high - low))
+
+        pos = values + scales * np.random.randn(n_walkers, ndim)
+        max_retries = 200
+        for i, prior in enumerate(self.priors):
+            invalid = np.array([not np.isfinite(prior.logpdf(x)) for x in pos[:, i]])
+            scale_i = scales[i]
+            for attempt in range(max_retries):
+                if not np.any(invalid):
+                    break
+                if attempt > 0 and attempt % 50 == 0:
+                    scale_i *= 0.5
+                n_bad = int(np.sum(invalid))
+                pos[invalid, i] = values[i] + scale_i * np.random.randn(n_bad)
+                invalid[invalid] = [not np.isfinite(prior.logpdf(x)) for x in pos[invalid, i]]
+            if np.any(invalid):
+                low, high = self._prior_support(prior)
+                raise ValueError(
+                    f'Could not initialize all MCMC walkers within prior support [{low:g}, {high:g}] '
+                    f"{self.parameter_units[i]} for '{self.parameter_names[i]}'."
+                )
+
+        invalid_post = np.array([not np.isfinite(self.log_posterior(w)) for w in pos])
+        retry_scales = scales.copy()
+        for attempt in range(max_retries):
+            if not np.any(invalid_post):
+                break
+            if attempt > 0 and attempt % 50 == 0:
+                retry_scales *= 0.5
+            n_bad = int(np.sum(invalid_post))
+            pos[invalid_post] = values + retry_scales * np.random.randn(n_bad, ndim)
+            invalid_post[invalid_post] = [not np.isfinite(self.log_posterior(w)) for w in pos[invalid_post]]
+
+        if np.any(invalid_post):
+            raise ValueError(
+                'Could not initialize all MCMC walkers with a finite log posterior. '
+                'Adjust the priors or provide a valid x0.'
+            )
+        return pos
+
     def mcmc(
         self,
         x0: tuple[sc.Variable] | None = None,
@@ -221,12 +310,14 @@ class FittingBase:
             for i, x in enumerate(x0):
                 if self.data_group[self.parameter_names[i]].unit != x.unit:
                     raise TypeError('x0 inputs must have the same units as parameters')
-            values = np.array([x.value for x in x0])
+            values = np.array([x.value for x in x0], dtype=float)
         elif isinstance(self.data_group[self.parameter_names[0]], Samples):
-            values = np.array([sc.mean(self.data_group[p]).value for p in self.parameter_names])
+            values = np.array([sc.mean(self.data_group[p]).value for p in self.parameter_names], dtype=float)
         else:
-            values = np.array([self.data_group[p].value for p in self.parameter_names])
-        pos = values + values * 1e-2 * np.random.randn(n_walkers, len(self.parameter_names))
+            values = np.array([self.data_group[p].value for p in self.parameter_names], dtype=float)
+
+        self._validate_mcmc_start(values)
+        pos = self._initialize_walkers(values, n_walkers)
         nwalkers, ndim = pos.shape
 
         sampler = EnsembleSampler(nwalkers, ndim, self.log_posterior)
