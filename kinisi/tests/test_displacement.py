@@ -204,3 +204,14 @@ def test_calculate_mstd_mixed_ionic_charge():
     flipped = LimitedParser(displacements * signs, dt, time_step, step_skip)
     expected = displacement.calculate_mstd(flipped, ionic_charge=1 * sc.Unit('elementary_charge'), progress=False)
     testing.assert_allclose(result['da'], expected['da'])
+
+
+@pytest.mark.parametrize('calculate', [displacement.calculate_msd, displacement.calculate_mstd])
+def test_custom_dt_matches_full_dt(calculate):
+    """
+    The number of independent samples depends on the length of the trajectory, not on the longest requested time
+    interval, so a custom dt must give the same values, variances and n_samples as the default at each interval.
+    """
+    full = calculate(PARSER, progress=False)
+    custom = calculate(LimitedParser(displacements, dt['time interval', :2], time_step, step_skip), progress=False)
+    testing.assert_allclose(custom['da'], full['da']['time interval', :2])
