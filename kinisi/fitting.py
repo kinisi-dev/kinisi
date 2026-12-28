@@ -14,7 +14,7 @@ from dynesty import NestedSampler
 from emcee import EnsembleSampler
 from scipy.linalg import pinvh
 from scipy.optimize import minimize
-from scipy.stats import uniform
+from scipy.stats import truncnorm, uniform
 
 from kinisi.samples import Samples
 
@@ -149,13 +149,7 @@ class FittingBase:
     @staticmethod
     def _prior_support(prior) -> tuple[float, float]:
         """Return the ``(lower, upper)`` support of a prior distribution."""
-        if hasattr(prior, 'support'):
-            low, high = prior.support()
-            return float(low), float(high)
-        try:
-            return float(prior.ppf(0.0)), float(prior.ppf(1.0))
-        except Exception:
-            return (-np.inf, np.inf)
+        return float(prior.ppf(0.0)), float(prior.ppf(1.0))
 
     def log_posterior(self, parameters: tuple[float]) -> float:
         """
@@ -230,55 +224,44 @@ class FittingBase:
             )
 
     def _initialize_walkers(self, values: np.ndarray, n_walkers: int) -> np.ndarray:
-        """Draw initial MCMC walker positions around ``values`` with finite log posterior."""
+        """Draw initial MCMC walker positions around ``values`` within prior support."""
         ndim = len(self.parameter_names)
-        scales = np.abs(values) * 1e-2
-        for i, prior in enumerate(self.priors):
-            low, high = self._prior_support(prior)
-            has_finite_width = np.isfinite(low) and np.isfinite(high) and high > low
-            if scales[i] == 0.0:
-                if has_finite_width:
-                    scales[i] = min(1e-2 * (high - low), 1e-2)
-                elif hasattr(prior, 'std'):
-                    std = float(prior.std())
-                    scales[i] = 1e-2 * std if np.isfinite(std) and std > 0 else 1e-2
-                else:
-                    scales[i] = 1e-2
-            elif has_finite_width:
-                scales[i] = min(scales[i], 0.1 * (high - low))
-
-        pos = values + scales * np.random.randn(n_walkers, ndim)
-        max_retries = 200
-        for i, prior in enumerate(self.priors):
-            invalid = np.array([not np.isfinite(prior.logpdf(x)) for x in pos[:, i]])
-            scale_i = scales[i]
-            for attempt in range(max_retries):
-                if not np.any(invalid):
-                    break
-                if attempt > 0 and attempt % 50 == 0:
-                    scale_i *= 0.5
-                n_bad = int(np.sum(invalid))
-                pos[invalid, i] = values[i] + scale_i * np.random.randn(n_bad)
-                invalid[invalid] = [not np.isfinite(prior.logpdf(x)) for x in pos[invalid, i]]
-            if np.any(invalid):
-                low, high = self._prior_support(prior)
+        bounds = [self._prior_support(p) for p in self.priors]
+        scales = np.empty(ndim, dtype=float)
+        for i, (prior, value) in enumerate(zip(self.priors, values, strict=True)):
+            width = float(prior.ppf(0.84) - prior.ppf(0.16))
+            base = min(abs(value), width) if value != 0 else min(width, 1.0)
+            scale = 1e-2 * base
+            if not (np.isfinite(scale) and scale > 0):
                 raise ValueError(
-                    f'Could not initialize all MCMC walkers within prior support [{low:g}, {high:g}] '
-                    f"{self.parameter_units[i]} for '{self.parameter_names[i]}'."
+                    f"Cannot initialize MCMC walkers for '{self.parameter_names[i]}': "
+                    'prior has non-positive or non-finite width.'
                 )
+            scales[i] = scale
 
-        invalid_post = np.array([not np.isfinite(self.log_posterior(w)) for w in pos])
+        def draw(count: int, cur_scales: np.ndarray) -> np.ndarray:
+            arr = np.empty((count, ndim), dtype=float)
+            for i, ((low, high), value, scale) in enumerate(zip(bounds, values, cur_scales, strict=True)):
+                arr[:, i] = truncnorm.rvs(
+                    (low - value) / scale,
+                    (high - value) / scale,
+                    loc=value,
+                    scale=scale,
+                    size=count,
+                )
+            return arr
+
+        pos = draw(n_walkers, scales)
+        invalid = np.array([not np.isfinite(self.log_posterior(w)) for w in pos])
         retry_scales = scales.copy()
-        for attempt in range(max_retries):
-            if not np.any(invalid_post):
+        for _ in range(20):
+            if not np.any(invalid):
                 break
-            if attempt > 0 and attempt % 50 == 0:
-                retry_scales *= 0.5
-            n_bad = int(np.sum(invalid_post))
-            pos[invalid_post] = values + retry_scales * np.random.randn(n_bad, ndim)
-            invalid_post[invalid_post] = [not np.isfinite(self.log_posterior(w)) for w in pos[invalid_post]]
+            retry_scales *= 0.5
+            pos[invalid] = draw(int(np.sum(invalid)), retry_scales)
+            invalid[invalid] = [not np.isfinite(self.log_posterior(w)) for w in pos[invalid]]
 
-        if np.any(invalid_post):
+        if np.any(invalid):
             raise ValueError(
                 'Could not initialize all MCMC walkers with a finite log posterior. '
                 'Adjust the priors or provide a valid x0.'

@@ -271,6 +271,24 @@ class TestFittingBase(unittest.TestCase):
         td.function = exploding_model
         assert td.log_posterior((5.0, 0.5)) == -np.inf
 
+    def test_mcmc_likelihood_domain_boundary_recovers_walkers(self):
+        """
+        Test that _initialize_walkers recovers finite-posterior walkers when likelihood is invalid on part of prior.
+        """
+
+        def positive_c_model(x, m, c):
+            if c < 0:
+                return np.full_like(x, np.nan)
+            return m * x + c
+
+        priors = [uniform(0.5, 1.0), uniform(-1.0, 2.0)]
+        td = fitting.FittingBase(data, straight_line, ('m', 'c'), (sc.Unit('m/s'), sc.Unit('m')), priors=priors)
+        td.function = positive_c_model
+        np.random.seed(0)
+        pos = td._initialize_walkers(np.array([1.0, 1e-4]), n_walkers=16)
+        assert np.all(pos[:, 1] >= 0)
+        assert np.all(np.isfinite([td.log_posterior(w) for w in pos]))
+
     def test_mcmc_x0_wrong_unit(self):
         """
         Test the MCMC sampling function with an x0 value.
