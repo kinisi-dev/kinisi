@@ -14,7 +14,7 @@ from dynesty import NestedSampler
 from emcee import EnsembleSampler
 from scipy.linalg import pinvh
 from scipy.optimize import minimize
-from scipy.stats import uniform
+from scipy.stats import truncnorm, uniform
 
 from kinisi.samples import Samples
 
@@ -146,6 +146,11 @@ class FittingBase:
         """
         return np.sum([self.priors[i].logpdf(parameters[i]) for i in range(len(parameters))])
 
+    @staticmethod
+    def _prior_support(prior) -> tuple[float, float]:
+        """Return the ``(lower, upper)`` support of a prior distribution."""
+        return float(prior.ppf(0.0)), float(prior.ppf(1.0))
+
     def log_posterior(self, parameters: tuple[float]) -> float:
         """
         Calculate the log posterior probability of the model parameters.
@@ -153,7 +158,10 @@ class FittingBase:
         :param parameters: The parameters of the model.
         :return: The log posterior probability of the model parameters.
         """
-        return self.log_likelihood(parameters) + self.log_prior(parameters)
+        lp = self.log_prior(parameters)
+        if not np.isfinite(lp):
+            return -np.inf
+        return self.log_likelihood(parameters) + lp
 
     def nlp(self, parameters: tuple[float]) -> float:
         """
@@ -196,6 +204,70 @@ class FittingBase:
         for i, name in enumerate(self.parameter_names):
             self.data_group[name] = result[i] * self.parameter_units[i]
 
+    def _validate_mcmc_start(self, values: np.ndarray) -> None:
+        """Validate that the initial MCMC position has a finite log prior and log posterior."""
+        out_of_prior = []
+        for name, unit, prior, val in zip(self.parameter_names, self.parameter_units, self.priors, values, strict=True):
+            if not np.isfinite(prior.logpdf(val)):
+                low, high = self._prior_support(prior)
+                out_of_prior.append(f"'{name}' = {val:g} {unit} (prior support: [{low:g}, {high:g}] {unit})")
+        if out_of_prior:
+            details = '; '.join(out_of_prior)
+            raise ValueError(
+                f'Initial MCMC starting position has a non-finite log prior for {details}. '
+                'Adjust the priors or provide a valid x0 within the prior support.'
+            )
+        if not np.isfinite(self.log_posterior(values)):
+            raise ValueError(
+                'Initial MCMC starting position has a non-finite log posterior. '
+                'Check the data, priors, or provide a valid x0.'
+            )
+
+    def _initialize_walkers(self, values: np.ndarray, n_walkers: int) -> np.ndarray:
+        """Draw initial MCMC walker positions around ``values`` within prior support."""
+        ndim = len(self.parameter_names)
+        bounds = [self._prior_support(p) for p in self.priors]
+        scales = np.empty(ndim, dtype=float)
+        for i, (prior, value) in enumerate(zip(self.priors, values, strict=True)):
+            width = float(prior.ppf(0.84) - prior.ppf(0.16))
+            base = min(abs(value), width) if value != 0 else min(width, 1.0)
+            scale = 1e-2 * base
+            if not (np.isfinite(scale) and scale > 0):
+                raise ValueError(
+                    f"Cannot initialize MCMC walkers for '{self.parameter_names[i]}': "
+                    'prior has non-positive or non-finite width.'
+                )
+            scales[i] = scale
+
+        def draw(count: int, cur_scales: np.ndarray) -> np.ndarray:
+            arr = np.empty((count, ndim), dtype=float)
+            for i, ((low, high), value, scale) in enumerate(zip(bounds, values, cur_scales, strict=True)):
+                arr[:, i] = truncnorm.rvs(
+                    (low - value) / scale,
+                    (high - value) / scale,
+                    loc=value,
+                    scale=scale,
+                    size=count,
+                )
+            return arr
+
+        pos = draw(n_walkers, scales)
+        invalid = np.array([not np.isfinite(self.log_posterior(w)) for w in pos])
+        retry_scales = scales.copy()
+        for _ in range(20):
+            if not np.any(invalid):
+                break
+            retry_scales *= 0.5
+            pos[invalid] = draw(int(np.sum(invalid)), retry_scales)
+            invalid[invalid] = [not np.isfinite(self.log_posterior(w)) for w in pos[invalid]]
+
+        if np.any(invalid):
+            raise ValueError(
+                'Could not initialize all MCMC walkers with a finite log posterior. '
+                'Adjust the priors or provide a valid x0.'
+            )
+        return pos
+
     def mcmc(
         self,
         x0: tuple[sc.Variable] | None = None,
@@ -221,12 +293,14 @@ class FittingBase:
             for i, x in enumerate(x0):
                 if self.data_group[self.parameter_names[i]].unit != x.unit:
                     raise TypeError('x0 inputs must have the same units as parameters')
-            values = np.array([x.value for x in x0])
+            values = np.array([x.value for x in x0], dtype=float)
         elif isinstance(self.data_group[self.parameter_names[0]], Samples):
-            values = np.array([sc.mean(self.data_group[p]).value for p in self.parameter_names])
+            values = np.array([sc.mean(self.data_group[p]).value for p in self.parameter_names], dtype=float)
         else:
-            values = np.array([self.data_group[p].value for p in self.parameter_names])
-        pos = values + values * 1e-2 * np.random.randn(n_walkers, len(self.parameter_names))
+            values = np.array([self.data_group[p].value for p in self.parameter_names], dtype=float)
+
+        self._validate_mcmc_start(values)
+        pos = self._initialize_walkers(values, n_walkers)
         nwalkers, ndim = pos.shape
 
         sampler = EnsembleSampler(nwalkers, ndim, self.log_posterior)
