@@ -10,6 +10,7 @@ import os
 import unittest
 import warnings
 
+import MDAnalysis as mda
 import scipp as sc
 from numpy.testing import assert_almost_equal
 from pymatgen.io.ase import AseAtomsAdaptor
@@ -25,6 +26,13 @@ file_path = TEST_FILE_PATH / 'example_XDATCAR.gz'
 xd = Xdatcar(file_path)
 ase_traj = [AseAtomsAdaptor.get_atoms(struct) for struct in xd.structures]
 da_params = {'specie': 'Li', 'time_step': 2.0 * sc.Unit('ps'), 'step_skip': 50 * sc.Unit('dimensionless')}
+
+mda_universe = mda.Universe(
+    TEST_FILE_PATH / 'example_LAMMPS.data',
+    TEST_FILE_PATH / 'example_LAMMPS.dcd',
+    format='LAMMPS',
+)
+mda_params = {'specie': '1', 'time_step': 0.005 * sc.Unit('fs'), 'step_skip': 250 * sc.Unit('dimensionless')}
 
 
 class TestJumpDiffusionAnalyzer(unittest.TestCase):
@@ -84,3 +92,21 @@ class TestJumpDiffusionAnalyzer(unittest.TestCase):
             assert a.D_J.unit == sc.Unit('cm^2/s')
             assert a.flatchain['D_J'].shape == (3200,)
             assert a.flatchain['intercept'].shape == (3200,)
+
+    def test_from_universe(self):
+        """Test creating JumpDiffusionAnalyzer from MDAnalysis Universe."""
+        with warnings.catch_warnings(record=True) as _:
+            a = JumpDiffusionAnalyzer.from_universe(trajectory=mda_universe, **mda_params)
+            assert_allclose(a.dt, a.da.coords['time interval'])
+            assert_almost_equal(a.mstd.values, a.da.values)
+            assert_almost_equal(a.mstd.variances, a.da.variances)
+
+    def test_distributions_no_intercept(self):
+        """Test distributions property when intercept is None (fit_intercept=False)."""
+        with warnings.catch_warnings(record=True) as _:
+            a = JumpDiffusionAnalyzer.from_xdatcar(xd, **da_params)
+            a.jump_diffusion(0 * sc.Unit('ps'), fit_intercept=False, n_samples=100, n_burn=50, progress=False)
+            assert a.diff.intercept is None
+            dist = a.distributions
+            assert dist.shape[0] == a.dt.size
+            assert dist.shape[1] > 0

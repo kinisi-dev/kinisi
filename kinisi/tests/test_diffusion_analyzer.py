@@ -10,7 +10,9 @@ import os
 import unittest
 import warnings
 
+import MDAnalysis as mda
 import scipp as sc
+from ase.io import Trajectory
 from numpy.testing import assert_almost_equal
 from pymatgen.io.vasp import Xdatcar
 from scipp.testing import assert_allclose
@@ -22,6 +24,17 @@ from kinisi.tests import TEST_FILE_PATH
 
 xd = Xdatcar(TEST_FILE_PATH / 'example_XDATCAR.gz')
 da_params = {'specie': 'Li', 'time_step': 2.0 * sc.Unit('fs'), 'step_skip': 50 * sc.Unit('dimensionless')}
+
+ase_file_path = TEST_FILE_PATH / 'example_ase.traj'
+traj = Trajectory(ase_file_path, 'r')
+ase_params = {'specie': 'Li', 'time_step': 1.0 * 1e-3 * sc.Unit('fs'), 'step_skip': 1 * sc.Unit('dimensionless')}
+
+mda_universe = mda.Universe(
+    TEST_FILE_PATH / 'example_LAMMPS.data',
+    TEST_FILE_PATH / 'example_LAMMPS.dcd',
+    format='LAMMPS',
+)
+mda_params = {'specie': '1', 'time_step': 0.005 * sc.Unit('fs'), 'step_skip': 250 * sc.Unit('dimensionless')}
 
 
 class TestDiffusionAnalyzer(unittest.TestCase):
@@ -89,3 +102,29 @@ class TestDiffusionAnalyzer(unittest.TestCase):
             ppd = a.posterior_predictive(**{'n_posterior_samples': 128, 'n_predictive_samples': 128})
             assert ppd.dims == ('samples', 'time interval')
             assert ppd.shape == (128 * 128, a.dt.size)
+
+    def test_from_ase(self):
+        """Test creating DiffusionAnalyzer from ASE trajectory."""
+        with warnings.catch_warnings(record=True) as _:
+            a = DiffusionAnalyzer.from_ase(trajectory=traj, **ase_params)
+            assert_allclose(a.dt, a.da.coords['time interval'])
+            assert_almost_equal(a.msd.values, a.da.values)
+            assert_almost_equal(a.msd.variances, a.da.variances)
+
+    def test_from_universe(self):
+        """Test creating DiffusionAnalyzer from MDAnalysis Universe."""
+        with warnings.catch_warnings(record=True) as _:
+            a = DiffusionAnalyzer.from_universe(trajectory=mda_universe, **mda_params)
+            assert_allclose(a.dt, a.da.coords['time interval'])
+            assert_almost_equal(a.msd.values, a.da.values)
+            assert_almost_equal(a.msd.variances, a.da.variances)
+
+    def test_distributions_no_intercept(self):
+        """Test distributions property when intercept is None (fit_intercept=False)."""
+        with warnings.catch_warnings(record=True) as _:
+            a = DiffusionAnalyzer.from_xdatcar(xd, **da_params)
+            a.diffusion(0 * sc.Unit('ps'), fit_intercept=False, n_samples=100, n_burn=50, progress=False)
+            assert a.diff.intercept is None
+            dist = a.distributions
+            assert dist.shape[0] == a.dt.size
+            assert dist.shape[1] > 0

@@ -492,3 +492,59 @@ class TestConsistencyCheck(unittest.TestCase):
         diff = Diffusion(self._datagroup())
         assert diff.consistency_ratio is None
         assert diff.consistency_z is None
+
+
+class TestDiffusionSerialization(unittest.TestCase):
+    """Tests for Diffusion _to_datagroup and _from_datagroup serialization."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.msd_load = sc.io.load_hdf5(filename=TEST_FILE_PATH / 'example_msd2.hdf5')['_dg']
+
+    def test_to_datagroup(self):
+        """Test _to_datagroup converts Diffusion to DataGroup."""
+        diff = Diffusion(dg=self.msd_load)
+        diff._start_dt = 2000 * sc.Unit('femtosecond')
+        diff._cond_max = 1e16
+        dg = diff._to_datagroup()
+        assert isinstance(dg, sc.DataGroup)
+        assert 'dg' in dg
+        assert 'gradient' in dg
+
+    def test_from_datagroup(self):
+        """Test _from_datagroup reconstructs Diffusion from DataGroup."""
+        diff = Diffusion(dg=self.msd_load)
+        diff._start_dt = 2000 * sc.Unit('femtosecond')
+        dg = diff._to_datagroup()
+        diff_2 = Diffusion._from_datagroup(dg)
+        assert isinstance(diff_2, Diffusion)
+        assert diff_2._start_dt == diff._start_dt
+
+    def test_round_trip(self):
+        """Test serialization round-trip."""
+        diff = Diffusion(dg=self.msd_load)
+        diff._start_dt = 2000 * sc.Unit('femtosecond')
+        dg = diff._to_datagroup()
+        diff_2 = Diffusion._from_datagroup(dg)
+        dg_2 = diff_2._to_datagroup()
+        assert dg.keys() == dg_2.keys()
+
+
+class TestComputeCovarianceMatrixRecondition(unittest.TestCase):
+    """Tests for compute_covariance_matrix with recondition=True."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.msd_load = sc.io.load_hdf5(filename=TEST_FILE_PATH / 'example_msd2.hdf5')['_dg']
+        cls.RNG = np.random.RandomState(42)
+
+    def test_compute_covariance_matrix_recondition(self):
+        """Test compute_covariance_matrix with recondition=True (eigenvalue_clipping path)."""
+        diff = Diffusion(dg=self.msd_load)
+        diff._start_dt = 2000 * sc.Unit('femtosecond')
+        diff._cond_max = 1e16
+        diff._recondition = True
+        diff.diff_regime = diff._diff_regime_index()
+        cov = diff.compute_covariance_matrix()
+        assert cov.dims == ('time_interval1', 'time_interval2')
+        assert cov.shape[0] == cov.shape[1]

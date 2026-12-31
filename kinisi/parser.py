@@ -370,13 +370,12 @@ def get_molecules(
             drift_indices.append(i)
     if masses is None:
         weights = sc.ones_like(indices)
-    elif masses.sizes['atoms in particle'] != indices.sizes['atoms in particle']:
-        raise ValueError('Masses must be the same length as a molecule or particle group')
     else:
+        if 'atoms in particle' not in masses.dims:
+            raise ValueError("masses must contain 'atoms in particle' as dimensions.")
+        if masses.sizes['atoms in particle'] != indices.sizes['atoms in particle']:
+            raise ValueError('Masses must be the same length as a molecule or particle group')
         weights = masses.copy()
-
-    if 'atoms in particle' not in weights.dims:
-        raise ValueError("masses must contain 'atoms in particle' as dimensions.")
 
     new_s_coords = _calculate_centers_of_mass(coords, weights, indices)
 
