@@ -54,7 +54,7 @@ class TemperatureDependent(FittingBase):
         parameter_names: tuple[str],
         parameter_units: tuple[sc.Unit],
         priors: None | list = None,
-    ) -> 'TemperatureDependent':
+    ) -> None:
         self.diffusion = diffusion
         self.temperature = diffusion.coords['temperature']
 
@@ -113,7 +113,7 @@ class Arrhenius(TemperatureDependent):
         self,
         diffusion,
         priors: list | None = None,
-    ) -> 'Arrhenius':
+    ) -> None:
         parameter_names = ('activation_energy', 'preexponential_factor')
         parameter_units = (sc.Unit('eV'), sc.Unit('cm^2/s'))
 
@@ -164,7 +164,7 @@ class VogelFulcherTammann(TemperatureDependent):
         self,
         diffusion,
         priors: list | None = None,
-    ) -> 'VogelFulcherTammann':
+    ) -> None:
         parameter_names = ('activation_energy', 'preexponential_factor', 'T0')
         parameter_units = (sc.Unit('eV'), sc.Unit('cm^2/s'), sc.Unit('K'))
 
@@ -234,7 +234,7 @@ class PiecewiseSmoothArrhenius(TemperatureDependent):
         self,
         diffusion,
         priors: list | None = None,
-    ) -> 'PiecewiseSmoothArrhenius':
+    ) -> None:
         parameter_names = (
             'activation_energy_low_temperature',
             'activation_energy_high_temperature',
@@ -322,7 +322,7 @@ class PiecewiseArrhenius(TemperatureDependent):
         self,
         diffusion,
         priors: list | None = None,
-    ) -> 'PiecewiseArrhenius':
+    ) -> None:
         parameter_names = (
             'activation_energy_low_temperature',
             'activation_energy_high_temperature',

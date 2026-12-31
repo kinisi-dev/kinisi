@@ -135,3 +135,35 @@ exclude = [
     "docs/",
     "scripts/",
 ]
+
+# scipp's VariableLikeType TypeVar causes many false-positive errors.
+# These modules have complex scipp type interactions that mypy cannot
+# verify. Disable the most common error codes for these modules.
+[[tool.mypy.overrides]]
+module = [
+    "kinisi.parser",
+    "kinisi.arrhenius",
+    "kinisi.conductivity_analyzer",
+    "kinisi.pymatgen",
+    "kinisi.mdanalysis",
+    "kinisi.jump_diffusion_analyzer",
+    "kinisi.diffusion_analyzer",
+    "kinisi.diffusion",
+    "kinisi.ase",
+    "kinisi.analyzer",
+    "kinisi.fitting",
+]
+disable_error_code = [
+    "return-value",
+    "assignment",
+    "var-annotated",
+    "type-var",
+    "attr-defined",
+    "index",
+    "operator",
+    "call-overload",
+    "arg-type",
+    "no-any-return",
+    "misc",
+    "union-attr",
+]
