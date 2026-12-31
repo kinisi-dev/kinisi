@@ -53,7 +53,6 @@ dev = [
     'h5py',
     'ruff',
     'pre-commit',
-    'mypy',
 ]
 
 docs = [
@@ -121,49 +120,3 @@ ignore = ["E501"] # ignore line length violations
 
 [tool.ruff.format]
 quote-style = "single"
-
-[tool.mypy]
-python_version = "3.10"
-warn_return_any = false
-warn_unused_configs = true
-disallow_untyped_defs = false
-check_untyped_defs = false
-ignore_missing_imports = true
-no_implicit_optional = false
-exclude = [
-    "kinisi/tests/",
-    "docs/",
-    "scripts/",
-]
-
-# scipp's VariableLikeType TypeVar causes many false-positive errors.
-# These modules have complex scipp type interactions that mypy cannot
-# verify. Disable the most common error codes for these modules.
-[[tool.mypy.overrides]]
-module = [
-    "kinisi.parser",
-    "kinisi.arrhenius",
-    "kinisi.conductivity_analyzer",
-    "kinisi.pymatgen",
-    "kinisi.mdanalysis",
-    "kinisi.jump_diffusion_analyzer",
-    "kinisi.diffusion_analyzer",
-    "kinisi.diffusion",
-    "kinisi.ase",
-    "kinisi.analyzer",
-    "kinisi.fitting",
-]
-disable_error_code = [
-    "return-value",
-    "assignment",
-    "var-annotated",
-    "type-var",
-    "attr-defined",
-    "index",
-    "operator",
-    "call-overload",
-    "arg-type",
-    "no-any-return",
-    "misc",
-    "union-attr",
-]
