@@ -27,6 +27,9 @@ jobs:
         pip install '.[dev]'
         pip install pytest
         pip install pytest-cov
+    - name: Run mypy
+      run: |
+        mypy kinisi/
     - name: Generate coverage report
       run: |
         pytest --cov-report xml:coverage.xml --cov=kinisi 
