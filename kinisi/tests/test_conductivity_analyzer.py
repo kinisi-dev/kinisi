@@ -118,3 +118,20 @@ class TestConductivityAnalyzer(unittest.TestCase):
             assert a.sigma.unit == sc.Unit('mS/cm')
             assert a.flatchain['sigma'].shape == (3200,)
             assert a.flatchain['intercept'].shape == (3200,)
+
+    def test_distributions_no_intercept(self):
+        """Test distributions property when intercept is None (fit_intercept=False)."""
+        with warnings.catch_warnings(record=True) as _:
+            a = ConductivityAnalyzer.from_xdatcar(xd, ionic_charge=1 * sc.Unit('e'), **da_params)
+            a.conductivity(
+                0 * sc.Unit('ps'),
+                temperature=100 * sc.Unit('K'),
+                fit_intercept=False,
+                n_samples=100,
+                n_burn=50,
+                progress=False,
+            )
+            assert a.diff.intercept is None
+            dist = a.distributions
+            assert dist.shape[0] == a.dt.size
+            assert dist.shape[1] > 0

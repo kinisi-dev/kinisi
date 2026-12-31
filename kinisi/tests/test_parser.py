@@ -295,3 +295,174 @@ class TestParser(unittest.TestCase):
     def test_get_specie_and_drift_indices_errors(test_input):
         with pytest.raises(TypeError):
             parser.Parser.get_specie_and_drift_indices(None, *test_input, [])
+
+    def test_parser_specie_indices_not_variable(self):
+        """Test TypeError when specie_indices is not a sc.Variable."""
+        with pytest.raises(TypeError, match='specie_indices must be a scipp'):
+            parser.Parser(coords, latt, time_step, step_skip, dt, specie_indices=[0, 1, 2])
+
+    def test_parser_coords_property(self):
+        """Test the coords property."""
+        data = parser.Parser(coords, latt, time_step, step_skip, dt, specie_indices, drift_indices)
+        assert_equal(data.coords.values, coords.values)
+
+    def test_parser_disp_property(self):
+        """Test the disp property."""
+        data = parser.Parser(coords, latt, time_step, step_skip, dt, specie_indices, drift_indices)
+        assert data.disp is not None
+        assert data.disp.dims == ('obs', 'particle', 'dimension')
+
+    def test_parser_create_integer_dt_invalid_subset(self):
+        """Test ValueError when dt is not a subset of simulation time intervals."""
+        # Use a dt value that is definitely not a multiple of time_step * step_skip
+        invalid_dt = sc.array(dims=['time interval'], values=[0.123456], unit='ps')
+        with pytest.raises(ValueError, match='not a subset'):
+            parser.Parser(coords, latt, time_step, step_skip, invalid_dt, specie_indices, drift_indices)
+
+    def test_parser_get_molecules_2d_specie_indices(self):
+        """Test get_molecules path with 2D specie_indices."""
+        # Create 2D specie_indices for molecules
+        mol_indices = sc.array(dims=['particle', 'atoms in particle'], values=[[0, 1], [2, 3]])
+        # Use a small coords array
+        test_coords = sc.array(
+            dims=['time', 'particle', 'dimension'],
+            values=np.random.rand(5, 4, 3),
+            unit=sc.units.dimensionless,
+        )
+        test_latt = sc.array(
+            dims=['time', 'dimension1', 'dimension2'],
+            values=np.tile(np.eye(3) * 10, (5, 1, 1)),
+            unit=sc.units.angstrom,
+        )
+        data = parser.Parser(
+            test_coords,
+            test_latt,
+            sc.scalar(1.0, unit='fs'),
+            sc.scalar(1),
+            specie_indices=mol_indices,
+        )
+        assert data.indices is not None
+        assert data.drift_indices is not None
+
+
+class TestGetMolecules(unittest.TestCase):
+    """Tests for the get_molecules function."""
+
+    def test_get_molecules_invalid_dims(self):
+        """Test ValueError when indices have wrong dimensions."""
+        test_coords = sc.array(
+            dims=['time', 'particle', 'dimension'],
+            values=np.random.rand(5, 4, 3),
+            unit=sc.units.dimensionless,
+        )
+        # Wrong dims - only 'particle'
+        bad_indices = sc.array(dims=['particle'], values=[0, 1, 2, 3])
+        with pytest.raises(ValueError, match='must contain only'):
+            parser.get_molecules(test_coords, bad_indices, None)
+
+    def test_get_molecules_masses_length_mismatch(self):
+        """Test ValueError when masses length doesn't match indices."""
+        test_coords = sc.array(
+            dims=['time', 'particle', 'dimension'],
+            values=np.random.rand(5, 4, 3),
+            unit=sc.units.dimensionless,
+        )
+        indices = sc.array(dims=['particle', 'atoms in particle'], values=[[0, 1], [2, 3]])
+        # masses with wrong 'atoms in particle' size
+        bad_masses = sc.array(dims=['atoms in particle'], values=[1.0, 2.0, 3.0])
+        with pytest.raises(ValueError, match='Masses must be the same length'):
+            parser.get_molecules(test_coords, indices, bad_masses)
+
+    def test_get_molecules_masses_wrong_dims(self):
+        """Test ValueError when masses don't have 'atoms in particle' dim."""
+        test_coords = sc.array(
+            dims=['time', 'particle', 'dimension'],
+            values=np.random.rand(5, 4, 3),
+            unit=sc.units.dimensionless,
+        )
+        indices = sc.array(dims=['particle', 'atoms in particle'], values=[[0, 1], [2, 3]])
+        # masses with wrong dim name
+        bad_masses = sc.array(dims=['particle'], values=[1.0, 2.0])
+        with pytest.raises(ValueError, match="masses must contain 'atoms in particle'"):
+            parser.get_molecules(test_coords, indices, bad_masses)
+
+    def test_get_molecules_with_masses(self):
+        """Test get_molecules with valid masses."""
+        test_coords = sc.array(
+            dims=['time', 'particle', 'dimension'],
+            values=np.random.rand(5, 4, 3),
+            unit=sc.units.dimensionless,
+        )
+        indices = sc.array(dims=['particle', 'atoms in particle'], values=[[0, 1], [2, 3]])
+        masses = sc.array(dims=['atoms in particle'], values=[1.0, 2.0])
+        new_coords, new_indices, new_drift = parser.get_molecules(test_coords, indices, masses)
+        assert new_coords is not None
+        assert new_indices is not None
+        assert new_drift is not None
+
+    def test_get_molecules_float32_coords(self):
+        """Test get_molecules with float32 coords (MDAnalysis case)."""
+        test_coords = sc.array(
+            dims=['time', 'particle', 'dimension'],
+            values=np.random.rand(5, 4, 3).astype(np.float32),
+            unit=sc.units.dimensionless,
+        )
+        indices = sc.array(dims=['particle', 'atoms in particle'], values=[[0, 1], [2, 3]])
+        new_coords, new_indices, new_drift = parser.get_molecules(test_coords, indices, None)
+        assert new_coords.dtype == np.float32
+
+    def test_get_molecules_with_valid_masses(self):
+        """Test get_molecules with valid masses (covers weights = masses.copy())."""
+        test_coords = sc.array(
+            dims=['time', 'particle', 'dimension'],
+            values=np.random.rand(5, 4, 3),
+            unit=sc.units.dimensionless,
+        )
+        indices = sc.array(dims=['particle', 'atoms in particle'], values=[[0, 1], [2, 3]])
+        masses = sc.array(dims=['atoms in particle'], values=[1.0, 2.0])
+        new_coords, new_indices, new_drift = parser.get_molecules(test_coords, indices, masses)
+        assert new_coords is not None
+
+
+class TestGetSpecieAndDriftIndicesSuccess(unittest.TestCase):
+    """Tests for successful get_specie_and_drift_indices cases."""
+
+    def setUp(self):
+        # Create a minimal parser subclass for testing
+        class MockParser(parser.Parser):
+            def get_indices(self, structure, specie):
+                return (
+                    sc.array(dims=['particle'], values=[0, 1]),
+                    sc.array(dims=['particle'], values=[2, 3]),
+                )
+
+            def get_drift_indices(self, structure, specie_indices):
+                return sc.array(dims=['particle'], values=[2, 3])
+
+        self.mock = MockParser.__new__(MockParser)
+
+    def test_automatic_specie_and_automatic_drift(self):
+        """Test case: specie given, no specie_indices, no drift_indices."""
+        si, di = self.mock.get_specie_and_drift_indices('Li', None, None, [])
+        assert si is not None
+        assert di is not None
+
+    def test_automatic_specie_and_manual_drift(self):
+        """Test case: specie given, no specie_indices, drift_indices given."""
+        drift = sc.array(dims=['particle'], values=[2, 3])
+        si, di = self.mock.get_specie_and_drift_indices('Li', None, drift, [])
+        assert si is not None
+
+    def test_manual_specie_and_automatic_drift(self):
+        """Test case: specie_indices given, no drift_indices."""
+        si_in = sc.array(dims=['particle'], values=[0, 1])
+        si, di = self.mock.get_specie_and_drift_indices(None, si_in, None, [])
+        assert di is not None
+
+    def test_manual_specie_and_manual_drift(self):
+        """Test case: both specie_indices and drift_indices given."""
+        si_in = sc.array(dims=['particle'], values=[0, 1])
+        di_in = sc.array(dims=['particle'], values=[2, 3])
+        si, di = self.mock.get_specie_and_drift_indices(None, si_in, di_in, [])
+        assert_equal(si.values, si_in.values)
+        assert_equal(di.values, di_in.values)

@@ -156,3 +156,37 @@ class TestYehHummer:
 
         with pytest.raises(ValueError, match='Priors must be a list of length 2.'):
             YehHummer(td, temperature=sc.scalar(298, unit='K'), priors=priors)
+
+    def test_yeh_hummer_max_likelihood_direct(self):
+        """Test calling max_likelihood directly (normally called only when priors=None)."""
+        box_lengths = np.array([20.0, 30.0, 40.0])
+        D_values = np.array([5.0e-5, 5.2e-5, 5.4e-5])
+        D_errors = np.array([0.1e-5, 0.1e-5, 0.1e-5])
+
+        td = sc.DataArray(
+            data=sc.array(dims=['system'], values=D_values, variances=D_errors**2, unit='cm^2/s'),
+            coords={'box_length': sc.Variable(dims=['system'], values=box_lengths, unit='angstrom')},
+        )
+
+        yh = YehHummer(td, temperature=sc.scalar(298, unit='K'))
+        # Directly call max_likelihood to cover the override
+        yh.max_likelihood()
+        assert 'D_0' in yh.data_group
+        assert 'slope' in yh.data_group
+
+    def test_yeh_hummer_max_aposteriori_direct(self):
+        """Test calling max_aposteriori directly."""
+        box_lengths = np.array([20.0, 30.0, 40.0])
+        D_values = np.array([5.0e-5, 5.2e-5, 5.4e-5])
+        D_errors = np.array([0.1e-5, 0.1e-5, 0.1e-5])
+
+        td = sc.DataArray(
+            data=sc.array(dims=['system'], values=D_values, variances=D_errors**2, unit='cm^2/s'),
+            coords={'box_length': sc.Variable(dims=['system'], values=box_lengths, unit='angstrom')},
+        )
+
+        yh = YehHummer(td, temperature=sc.scalar(298, unit='K'))
+        # Directly call max_aposteriori
+        yh.max_aposteriori()
+        assert 'D_0' in yh.data_group
+        assert 'slope' in yh.data_group
