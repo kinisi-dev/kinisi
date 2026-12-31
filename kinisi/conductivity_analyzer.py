@@ -53,7 +53,7 @@ class ConductivityAnalyzer(Analyzer):
         dt: VariableLikeType = None,
         dimension: str = 'xyz',
         distance_unit: sc.Unit = sc.units.angstrom,
-        species_indices: VariableLikeType = None,
+        specie_indices: VariableLikeType = None,
         masses: VariableLikeType = None,
         system_particles: int = 1,
         progress: bool = True,
@@ -83,7 +83,7 @@ class ConductivityAnalyzer(Analyzer):
             the axes of interest. Optional, defaults to `'xyz'`.
         :param distance_unit: The unit of distance in the simulation input. This should be a :py:mod:`scipp` unit and
             defaults to :py:attr:`sc.units.angstrom`.
-        :param species_indices: Indices of the atoms to analyse, as a :py:mod:`scipp` array. A 2D array with dimensions
+        :param specie_indices: Indices of the atoms to analyse, as a :py:mod:`scipp` array. A 2D array with dimensions
             `particle` and `atoms in particle` groups atoms into molecules, and the centre of mass of each is used.
             Optional, defaults to :py:attr:`None`, in which case :py:attr:`specie` is used.
         :param masses: Masses used to weight the centre of mass of each molecule. Optional, defaults to
@@ -104,7 +104,7 @@ class ConductivityAnalyzer(Analyzer):
             dt,
             dimension,
             distance_unit,
-            species_indices,
+            specie_indices,
             masses,
             progress,
         )
@@ -123,7 +123,7 @@ class ConductivityAnalyzer(Analyzer):
         dt: VariableLikeType = None,
         dimension: str = 'xyz',
         distance_unit: sc.Unit = sc.units.angstrom,
-        species_indices: VariableLikeType = None,
+        specie_indices: VariableLikeType = None,
         masses: VariableLikeType = None,
         system_particles: int = 1,
         progress: bool = True,
@@ -151,7 +151,7 @@ class ConductivityAnalyzer(Analyzer):
             the axes of interest. Optional, defaults to `'xyz'`.
         :param distance_unit: The unit of distance in the simulation input. This should be a :py:mod:`scipp` unit and
             defaults to :py:attr:`sc.units.angstrom`.
-        :param species_indices: Indices of the atoms to analyse, as a :py:mod:`scipp` array. A 2D array with dimensions
+        :param specie_indices: Indices of the atoms to analyse, as a :py:mod:`scipp` array. A 2D array with dimensions
             `particle` and `atoms in particle` groups atoms into molecules, and the centre of mass of each is used.
             Optional, defaults to :py:attr:`None`, in which case :py:attr:`specie` is used.
         :param masses: Masses used to weight the centre of mass of each molecule. Optional, defaults to
@@ -172,7 +172,7 @@ class ConductivityAnalyzer(Analyzer):
             dt=dt,
             dimension=dimension,
             distance_unit=distance_unit,
-            specie_indices=species_indices,
+            specie_indices=specie_indices,
             masses=masses,
             progress=progress,
         )
@@ -191,7 +191,7 @@ class ConductivityAnalyzer(Analyzer):
         dt: VariableLikeType = None,
         dimension: str = 'xyz',
         distance_unit: sc.Unit = sc.units.angstrom,
-        species_indices: VariableLikeType = None,
+        specie_indices: VariableLikeType = None,
         masses: VariableLikeType = None,
         system_particles: int = 1,
         progress: bool = True,
@@ -219,7 +219,7 @@ class ConductivityAnalyzer(Analyzer):
             the axes of interest. Optional, defaults to `'xyz'`.
         :param distance_unit: The unit of distance in the simulation input. This should be a :py:mod:`scipp` unit and
             defaults to :py:attr:`sc.units.angstrom`.
-        :param species_indices: Indices of the atoms to analyse, as a :py:mod:`scipp` array. A 2D array with dimensions
+        :param specie_indices: Indices of the atoms to analyse, as a :py:mod:`scipp` array. A 2D array with dimensions
             `particle` and `atoms in particle` groups atoms into molecules, and the centre of mass of each is used.
             Optional, defaults to :py:attr:`None`, in which case :py:attr:`specie` is used.
         :param masses: Masses used to weight the centre of mass of each molecule. Optional, defaults to
@@ -240,7 +240,7 @@ class ConductivityAnalyzer(Analyzer):
             dt,
             dimension,
             distance_unit,
-            species_indices,
+            specie_indices,
             masses,
             progress,
         )
