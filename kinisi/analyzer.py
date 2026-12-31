@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Union
 
 import numpy as np
 import scipp as sc
+from scipp.typing import VariableLikeType
 
 from kinisi.ase import ASEParser
 from kinisi.diffusion import Diffusion
@@ -95,14 +96,14 @@ class Analyzer:
         cls,
         trajectory: Union['pymatgen.io.vasp.outputs.Xdatcar', list['pymatgen.io.vasp.outputs.Xdatcar']],
         specie: Union['pymatgen.core.periodic_table.Element', 'pymatgen.core.periodic_table.Specie'],
-        time_step: sc.Variable,
-        step_skip: sc.Variable,
+        time_step: VariableLikeType,
+        step_skip: VariableLikeType,
         dtype: str | None = None,
-        dt: sc.Variable = None,
+        dt: VariableLikeType = None,
         dimension: str = 'xyz',
         distance_unit: sc.Unit = sc.units.angstrom,
-        specie_indices: sc.Variable = None,
-        masses: sc.Variable = None,
+        specie_indices: VariableLikeType = None,
+        masses: VariableLikeType = None,
         progress: bool = True,
     ) -> 'Analyzer':
         """
@@ -187,14 +188,14 @@ class Analyzer:
         cls,
         trajectory: 'MDAnalysis.core.universe.Universe',
         specie: str,
-        time_step: sc.Variable,
-        step_skip: sc.Variable,
+        time_step: VariableLikeType,
+        step_skip: VariableLikeType,
         dtype: str | None = None,
-        dt: sc.Variable = None,
+        dt: VariableLikeType = None,
         dimension: str = 'xyz',
         distance_unit: sc.Unit = sc.units.angstrom,
-        specie_indices: sc.Variable = None,
-        masses: sc.Variable = None,
+        specie_indices: VariableLikeType = None,
+        masses: VariableLikeType = None,
         progress: bool = True,
     ) -> 'Analyzer':
         """
@@ -243,14 +244,14 @@ class Analyzer:
         cls,
         trajectory: Union['ase.io.trajectory.Trajectory', list['ase.io.trajectory.Trajectory']],
         specie: Union[str, 'ase.Atom', None],
-        time_step: sc.Variable,
-        step_skip: sc.Variable,
+        time_step: VariableLikeType,
+        step_skip: VariableLikeType,
         dtype: str | None = None,
-        dt: sc.Variable = None,
+        dt: VariableLikeType = None,
         dimension: str = 'xyz',
         distance_unit: sc.Unit = sc.units.angstrom,
-        specie_indices: sc.Variable = None,
-        masses: sc.Variable = None,
+        specie_indices: VariableLikeType = None,
+        masses: VariableLikeType = None,
         progress: bool = True,
     ) -> 'Analyzer':
         """
