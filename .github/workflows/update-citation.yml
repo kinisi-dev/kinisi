@@ -1,0 +1,33 @@
+name: Update CITATION.cff on release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  update-citation:
+    name: Update CITATION.cff
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Update CITATION.cff
+        run: |
+          python scripts/update_citation.py
+
+      - name: Commit and push changes
+        run: |
+          git config --local user.email "action@github.com"
+          git config --local user.name "GitHub Action"
+          git add CITATION.cff
+          git commit -m "chore: update CITATION.cff version to ${{ github.event.release.tag_name }} [skip ci]" || exit 0
+          git push
