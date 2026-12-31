@@ -21,20 +21,28 @@ authors:
   family-names: Morgan
   given-names: "Benjamin J."
   orcid: "https://orcid.org/0000-0002-3056-8233"
-date-released: 2024-02-12
+date-released: 2026-12-31
 license: MIT
 message: "If you use this software, please cite it using these metadata."
 repository-code: "https://github.com/kinisi-dev/kinisi"
 title: "kinisi: Bayesian analysis of mass transport from molecular dynamics simulations"
-version: "1.0.0"
+version: "2.1.0"
 preferred-citation:
   type: article
-  title: "Accurate Estimation of Diffusion Coefficients and their Uncertainties from Computer Simulation"
+  title: "kinisi: Bayesian analysis of mass transport from molecular dynamics simulations"
   authors:
-  - affiliation: "European Spallation Source ERIC"
+  - affiliation: "Centre for Computational Chemistry, School of Chemistry, University of Bristol"
     family-names: McCluskey
     given-names: "Andrew R."
     orcid: "https://orcid.org/0000-0003-3381-5911"
+  - affiliation: "European Spallation Source ERIC"
+    family-names: Squires
+    given-names: "Alexander G."
+    orcid: "https://orcid.org/0000-0001-6967-3690"
+  - affiliation: "Centre for Computational Chemistry, School of Chemistry, University of Bristol"
+    family-names: Dunn
+    given-names: "Josh"
+    orcid: "https://orcid.org/0000-0003-2659-0806"
   - affiliation: "Department of Chemistry, University of Bath"
     family-names: Coles
     given-names: "Samuel W."
@@ -43,6 +51,11 @@ preferred-citation:
     family-names: Morgan
     given-names: "Benjamin J."
     orcid: "https://orcid.org/0000-0002-3056-8233"
+  journal: "Journal of Open Source Software"
+  volume: 9
+  number: 94
+  pages: 5984
+  year: 2024
   identifiers:
-  - type: other
-    value: "arXiv:/2305.18244"
+  - type: doi
+    value: "10.21105/joss.05984"
