@@ -45,7 +45,7 @@ class FittingBase:
         parameter_units: tuple[sc.Unit, ...],
         priors: None | list = None,
         coordinate_name: str | None = None,
-    ) -> 'FittingBase':
+    ) -> None:
         self.data = data
         self.data_group = sc.DataGroup({'data': data})
         self.function = function

@@ -433,7 +433,7 @@ def _calculate_centers_of_mass(
     return corrected_com
 
 
-def is_subset_approx(B: np.array, A: np.array, tol: float = 1e-9) -> bool:
+def is_subset_approx(B: np.ndarray, A: np.ndarray, tol: float = 1e-9) -> bool:
     """
     Check if all elements in B are approximately equal to any element in A within a tolerance.
     This is useful for comparing floating-point numbers where exact equality is not feasible.

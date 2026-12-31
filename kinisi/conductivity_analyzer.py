@@ -292,7 +292,7 @@ class ConductivityAnalyzer(Analyzer):
         )
 
     @property
-    def distributions(self) -> np.array:
+    def distributions(self) -> np.ndarray:
         """
         :return: A distribution of samples for the linear relationship that can be used for easy
             plotting of credible intervals.
