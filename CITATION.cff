@@ -21,12 +21,12 @@ authors:
   family-names: Morgan
   given-names: "Benjamin J."
   orcid: "https://orcid.org/0000-0002-3056-8233"
-date-released: 2026-12-31
+date-released: 2027-01-01
 license: MIT
 message: "If you use this software, please also cite the JOSS software paper: 10.21105/joss.05984"
 repository-code: "https://github.com/kinisi-dev/kinisi"
 title: "kinisi: Bayesian analysis of mass transport from molecular dynamics simulations"
-version: "2.1.0"
+version: "2.1.1"
 preferred-citation:
   type: article
   title: "Accurate Estimation of Diffusion Coefficients and their Uncertainties from Computer Simulation"
